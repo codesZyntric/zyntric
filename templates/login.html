@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Admin Login — Zyntric{% endblock %}
+{% block body %}
+<div class="login-page">
+  <div class="login-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <h1 style="margin:0;font-size:18px;font-weight:600;">Zyntric Admin Panel</h1>
+      <a href="/" style="font-size:13px;">Back to Chat</a>
+    </div>
+
+    {% if error %}
+      <div style="padding:8px 10px;border:1px solid var(--danger);border-radius:5px;color:var(--danger);font-size:13px;">
+        {{ error }}
+      </div>
+    {% endif %}
+
+    {% if has_admin %}
+      <form method="POST" action="/login" style="display:flex;flex-direction:column;gap:10px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <div>
+          <label for="login-username" style="display:block;margin-bottom:4px;font-size:13px;color:var(--text-muted);">Username</label>
+          <input id="login-username" name="username" class="input" required placeholder="admin" />
+        </div>
+        <div>
+          <label for="login-password" style="display:block;margin-bottom:4px;font-size:13px;color:var(--text-muted);">Password</label>
+          <input id="login-password" name="password" type="password" class="input" required />
+        </div>
+        <button type="submit" class="btn btn-primary" style="margin-top:4px;">Sign in</button>
+      </form>
+    {% else %}
+      <p style="margin:0;font-size:13px;color:var(--text-muted);">
+        No administrator account exists yet. Create the admin account below.
+      </p>
+      <form id="bootstrap-form" style="display:flex;flex-direction:column;gap:10px;">
+        <div>
+          <label for="init-username" style="display:block;margin-bottom:4px;font-size:13px;color:var(--text-muted);">Username</label>
+          <input id="init-username" class="input" value="admin" required />
+        </div>
+        <div>
+          <label for="init-password" style="display:block;margin-bottom:4px;font-size:13px;color:var(--text-muted);">Password (min 8 chars)</label>
+          <input id="init-password" type="password" class="input" minlength="8" required />
+        </div>
+        <div id="init-error" style="font-size:13px;color:var(--danger);"></div>
+        <button type="submit" class="btn btn-primary">Create Admin</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  var bf = document.getElementById('bootstrap-form');
+  if (bf) {
+    bf.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var errEl = document.getElementById('init-error');
+      errEl.textContent = '';
+      try {
+        await window.zyntricFetch('/api/auth/bootstrap-admin', {
+          method: 'POST',
+          body: JSON.stringify({
+            username: document.getElementById('init-username').value,
+            password: document.getElementById('init-password').value
+          })
+        });
+        window.location.href = '/admin';
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    });
+  }
+</script>
+{% endblock %}

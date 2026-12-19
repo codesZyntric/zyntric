@@ -1,0 +1,107 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}AI Providers — Zyntric Admin Panel{% endblock %}
+{% block admin_content %}
+<h2 style="margin:0;font-size:17px;font-weight:600;">AI Providers</h2>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Provider</th>
+        <th>Model</th>
+        <th>Connection status</th>
+        <th>Response time</th>
+        <th>Test connection</th>
+        <th>Enabled</th>
+      </tr>
+    </thead>
+    <tbody id="providers-tbody"></tbody>
+  </table>
+</div>
+<div id="provider-msg" style="font-size:13px;"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+  var lastLatencies = {};
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  async function loadProviders() {
+    var res = await window.zyntricFetch('/api/admin/providers');
+    var tbody = document.getElementById('providers-tbody');
+    var msgEl = document.getElementById('provider-msg');
+    tbody.innerHTML = '';
+
+    (res.providers || []).forEach(function (p) {
+      var tr = document.createElement('tr');
+      var options = (p.free_models || [p.model_name]).map(function (m) {
+        return '<option value="' + escapeHtml(m) + '"' + (m === p.model_name ? ' selected' : '') + '>' + escapeHtml(m) + '</option>';
+      }).join('');
+
+      var statusText = p.configured
+        ? (p.last_error_sanitized ? (p.connection_status + ': ' + p.last_error_sanitized) : (p.connection_status || 'untested'))
+        : 'API key missing in .env';
+      var latencyText = lastLatencies[p.name] !== undefined ? (lastLatencies[p.name] + ' ms') : '—';
+
+      tr.innerHTML =
+        '<td><strong>' + escapeHtml(p.display_name) + '</strong></td>' +
+        '<td><select class="select model-select" aria-label="Model for ' + escapeHtml(p.display_name) + '">' + options + '</select></td>' +
+        '<td class="status-cell">' + escapeHtml(statusText) + '</td>' +
+        '<td class="latency-cell">' + escapeHtml(latencyText) + '</td>' +
+        '<td><button type="button" class="btn btn-sm btn-primary test-btn">Test</button></td>' +
+        '<td><input type="checkbox" class="enable-chk" ' + (p.enabled ? 'checked' : '') + ' aria-label="Enable ' + escapeHtml(p.display_name) + '" /></td>';
+
+      tr.querySelector('.model-select').addEventListener('change', async function (e) {
+        try {
+          await window.zyntricFetch('/api/admin/providers/' + p.name, {
+            method: 'PUT',
+            body: JSON.stringify({ model_name: e.target.value })
+          });
+          msgEl.style.color = 'var(--success)';
+          msgEl.textContent = p.display_name + ' model updated.';
+        } catch (err) {
+          msgEl.style.color = 'var(--danger)';
+          msgEl.textContent = err.message;
+        }
+      });
+
+      tr.querySelector('.enable-chk').addEventListener('change', async function (e) {
+        await window.zyntricFetch('/api/admin/providers/' + p.name, {
+          method: 'PUT',
+          body: JSON.stringify({ enabled: e.target.checked })
+        });
+        loadProviders();
+      });
+
+      tr.querySelector('.test-btn').addEventListener('click', async function () {
+        var btn = tr.querySelector('.test-btn');
+        btn.disabled = true;
+        btn.textContent = 'Testing...';
+        try {
+          var tRes = await window.zyntricFetch('/api/admin/providers/' + p.name + '/test', { method: 'POST' });
+          if (tRes.test && tRes.test.latency_ms !== undefined) {
+            lastLatencies[p.name] = tRes.test.latency_ms;
+          }
+          msgEl.style.color = tRes.test.ok ? 'var(--success)' : 'var(--danger)';
+          msgEl.textContent = tRes.test.ok
+            ? p.display_name + ' connected (' + tRes.test.active_model + ', ' + tRes.test.latency_ms + ' ms)'
+            : p.display_name + ': ' + tRes.test.error;
+          await loadProviders();
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  loadProviders();
+</script>
+{% endblock %}

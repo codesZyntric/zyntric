@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="admin-wrap">
+  <header class="admin-header">
+    <div class="admin-header-top">
+      <h1 class="admin-title">Zyntric Admin Panel</h1>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="btn btn-sm" onclick="window.toggleZyntricTheme()">Theme</button>
+        <a href="/" class="btn btn-sm">Chat</a>
+        <form method="POST" action="/logout" style="margin:0;">
+          <button type="submit" class="btn btn-sm">Sign out</button>
+        </form>
+      </div>
+    </div>
+    <nav class="admin-nav" aria-label="Admin navigation">
+      <a href="/admin" class="{% if active_tab == 'overview' %}active{% endif %}">Overview</a>
+      <a href="/admin/policies" class="{% if active_tab == 'policies' %}active{% endif %}">Restrictions</a>
+      <a href="/admin/providers" class="{% if active_tab == 'providers' %}active{% endif %}">AI Providers</a>
+      <a href="/admin/knowledge" class="{% if active_tab == 'knowledge' %}active{% endif %}">Documents</a>
+      <a href="/admin/audit" class="{% if active_tab == 'audit' %}active{% endif %}">Logs</a>
+    </nav>
+  </header>
+
+  <main class="admin-main">
+    {% block admin_content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

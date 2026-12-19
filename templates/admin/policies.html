@@ -1,0 +1,151 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Restrictions — Zyntric Admin Panel{% endblock %}
+{% block admin_content %}
+<h2 style="margin:0;font-size:17px;font-weight:600;">Restrictions</h2>
+
+<form id="restriction-form" class="panel-box" style="display:flex;flex-direction:column;gap:12px;">
+  <input type="hidden" id="edit-rule-id" />
+
+  <div>
+    <label for="restricted-phrase" style="display:block;margin-bottom:4px;font-size:13px;font-weight:500;">
+      Restricted word or phrase
+    </label>
+    <input
+      id="restricted-phrase"
+      class="input"
+      required
+      placeholder="Enter a restricted word or phrase"
+    />
+  </div>
+
+  <div>
+    <label for="alternative-response" style="display:block;margin-bottom:4px;font-size:13px;font-weight:500;">
+      Alternative response (optional)
+    </label>
+    <textarea
+      id="alternative-response"
+      class="textarea"
+      rows="3"
+      placeholder="Optional text to return instead"
+    ></textarea>
+  </div>
+
+  <div id="policy-msg" style="font-size:13px;"></div>
+  <div style="display:flex;gap:8px;">
+    <button type="submit" id="submit-restriction-btn" class="btn btn-primary">Add Restriction</button>
+    <button type="button" id="cancel-edit-btn" class="btn" style="display:none;">Cancel</button>
+  </div>
+</form>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Restricted phrase</th>
+        <th>Alternative response</th>
+        <th>Status</th>
+        <th>Edit</th>
+        <th>Delete</th>
+      </tr>
+    </thead>
+    <tbody id="rules-tbody"></tbody>
+  </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  async function loadRules() {
+    var res = await window.zyntricFetch('/api/admin/policies');
+    var rules = res.rules || [];
+    var tbody = document.getElementById('rules-tbody');
+    if (rules.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="color:var(--text-muted);">No restrictions added yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = '';
+    rules.forEach(function (r) {
+      var tr = document.createElement('tr');
+      var altText = r.alternative_response
+        ? escapeHtml(r.alternative_response)
+        : '<span style="color:var(--text-muted);">Omit restricted information</span>';
+      tr.innerHTML =
+        '<td><code>' + escapeHtml(String(r.id).slice(0, 8)) + '</code></td>' +
+        '<td>' + escapeHtml(r.restricted_phrase) + '</td>' +
+        '<td>' + altText + '</td>' +
+        '<td><button type="button" class="btn btn-sm toggle-btn">' + (r.enabled ? 'Enabled' : 'Disabled') + '</button></td>' +
+        '<td><button type="button" class="btn btn-sm edit-btn">Edit</button></td>' +
+        '<td><button type="button" class="btn btn-sm btn-danger del-btn">Delete</button></td>';
+
+      tr.querySelector('.toggle-btn').addEventListener('click', async function () {
+        await window.zyntricFetch('/api/admin/policies/' + r.id + '/toggle', { method: 'POST' });
+        loadRules();
+      });
+      tr.querySelector('.edit-btn').addEventListener('click', function () {
+        document.getElementById('edit-rule-id').value = r.id;
+        document.getElementById('restricted-phrase').value = r.restricted_phrase;
+        document.getElementById('alternative-response').value = r.alternative_response || '';
+        document.getElementById('submit-restriction-btn').textContent = 'Save Changes';
+        document.getElementById('cancel-edit-btn').style.display = 'inline-flex';
+        window.scrollTo({ top: 0 });
+      });
+      tr.querySelector('.del-btn').addEventListener('click', async function () {
+        await window.zyntricFetch('/api/admin/policies/' + r.id, { method: 'DELETE' });
+        loadRules();
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  function resetForm() {
+    document.getElementById('restriction-form').reset();
+    document.getElementById('edit-rule-id').value = '';
+    document.getElementById('submit-restriction-btn').textContent = 'Add Restriction';
+    document.getElementById('cancel-edit-btn').style.display = 'none';
+  }
+  document.getElementById('cancel-edit-btn').addEventListener('click', resetForm);
+
+  document.getElementById('restriction-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var msgEl = document.getElementById('policy-msg');
+    msgEl.textContent = '';
+    var id = document.getElementById('edit-rule-id').value;
+    var payload = {
+      restricted_phrase: document.getElementById('restricted-phrase').value,
+      alternative_response: document.getElementById('alternative-response').value
+    };
+    try {
+      if (id) {
+        await window.zyntricFetch('/api/admin/policies/' + id, {
+          method: 'PUT',
+          body: JSON.stringify(payload)
+        });
+        msgEl.style.color = 'var(--success)';
+        msgEl.textContent = 'Restriction updated.';
+      } else {
+        await window.zyntricFetch('/api/admin/policies', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        msgEl.style.color = 'var(--success)';
+        msgEl.textContent = 'Restriction added.';
+      }
+      resetForm();
+      await loadRules();
+    } catch (err) {
+      msgEl.style.color = 'var(--danger)';
+      msgEl.textContent = err.message;
+    }
+  });
+
+  loadRules();
+</script>
+{% endblock %}

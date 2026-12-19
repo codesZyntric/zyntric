@@ -1,0 +1,60 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Logs — Zyntric Admin Panel{% endblock %}
+{% block admin_content %}
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+  <h2 style="margin:0;font-size:17px;font-weight:600;">Logs</h2>
+  <button type="button" class="btn btn-sm" id="purge-logs-btn">Purge logs older than 90 days</button>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Timestamp</th>
+        <th>Request ID</th>
+        <th>Provider</th>
+        <th>Action</th>
+        <th>Status</th>
+        <th>Latency</th>
+      </tr>
+    </thead>
+    <tbody id="audit-tbody"></tbody>
+  </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  async function loadAudit() {
+    var res = await window.zyntricFetch('/admin/api/audit-logs');
+    var tbody = document.getElementById('audit-tbody');
+    var logs = res.logs || [];
+    if (logs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="color:var(--text-muted);">No log entries yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = logs.map(function (l) {
+      return '<tr>' +
+        '<td>' + escapeHtml(new Date(l.created_at).toLocaleString()) + '</td>' +
+        '<td><code>' + escapeHtml(l.request_id) + '</code></td>' +
+        '<td>' + escapeHtml(l.selected_provider) + '</td>' +
+        '<td>' + escapeHtml(l.action_taken) + '</td>' +
+        '<td>' + (l.success ? 'OK' : 'Failed') + '</td>' +
+        '<td>' + l.latency_ms + ' ms</td>' +
+        '</tr>';
+    }).join('');
+  }
+  document.getElementById('purge-logs-btn').addEventListener('click', async function () {
+    await window.zyntricFetch('/admin/api/audit-logs', { method: 'POST', body: JSON.stringify({ retention_days: 90 }) });
+    loadAudit();
+  });
+  loadAudit();
+</script>
+{% endblock %}

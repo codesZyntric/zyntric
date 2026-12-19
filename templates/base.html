@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token }}" />
+  <title>{% block title %}Zyntric{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/zyntric.css') }}" />
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <script>
+    (function () {
+      var saved = localStorage.getItem('zyntric_theme');
+      if (saved === 'light' || saved === 'dark') {
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+    })();
+  </script>
+  {% block body %}{% endblock %}
+  <script>
+    window.ZYNTRIC_CSRF = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    window.zyntricFetch = async function (url, options) {
+      var opts = Object.assign({}, options || {});
+      var headers = new Headers(opts.headers || {});
+      if (!(opts.body instanceof FormData) && !headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
+      }
+      if (window.ZYNTRIC_CSRF && !headers.has('X-CSRF-Token')) {
+        headers.set('X-CSRF-Token', window.ZYNTRIC_CSRF);
+      }
+      opts.headers = headers;
+      var res = await fetch(url, opts);
+      var data = {};
+      try { data = await res.json(); } catch (e) {}
+      if (!res.ok) {
+        throw new Error(data.error || ('Request failed (' + res.status + ')'));
+      }
+      return data;
+    };
+    window.toggleZyntricTheme = function () {
+      var cur = document.documentElement.getAttribute('data-theme') || 'light';
+      var next = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('zyntric_theme', next);
+    };
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

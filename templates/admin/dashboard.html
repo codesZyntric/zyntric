@@ -1,0 +1,37 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Overview — Zyntric Admin Panel{% endblock %}
+{% block admin_content %}
+<h2 style="margin:0;font-size:17px;font-weight:600;">Overview</h2>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Metric</th>
+        <th>Value</th>
+      </tr>
+    </thead>
+    <tbody id="overview-tbody">
+      <tr><td colspan="2" style="color:var(--text-muted);">Loading...</td></tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  (async function () {
+    var res = await window.zyntricFetch('/admin/api/overview');
+    var m = res.metrics || {};
+    var rows = [
+      ['Total conversations', m.total_conversations || 0],
+      ['Total restrictions', m.active_restriction_rules || 0],
+      ['Uploaded documents', m.uploaded_documents || 0],
+      ['Available AI providers', m.configured_providers || 0],
+      ['Average response time', (m.avg_response_time_ms || 0) + ' ms']
+    ];
+    document.getElementById('overview-tbody').innerHTML = rows.map(function (r) {
+      return '<tr><td>' + r[0] + '</td><td><strong>' + r[1] + '</strong></td></tr>';
+    }).join('');
+  })();
+</script>
+{% endblock %}

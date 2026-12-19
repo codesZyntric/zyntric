@@ -1,0 +1,84 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Test Playground — Zyntric Admin Panel{% endblock %}
+{% block admin_content %}
+<h2 style="margin:0;font-size:17px;font-weight:600;">Test Playground</h2>
+
+<form id="playground-form" class="panel-box" style="display:flex;flex-direction:column;gap:10px;">
+  <div>
+    <label for="pg-query" style="display:block;margin-bottom:4px;font-size:13px;">Test question</label>
+    <input id="pg-query" class="input" required placeholder="Type a test question" />
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+    <div style="flex:1;min-width:180px;">
+      <label for="pg-doc" style="display:block;margin-bottom:4px;font-size:13px;">Document</label>
+      <select id="pg-doc" class="select">
+        <option value="">All authorized documents</option>
+      </select>
+    </div>
+    <div style="flex:1;min-width:180px;">
+      <label for="pg-mode" style="display:block;margin-bottom:4px;font-size:13px;">AI provider</label>
+      <select id="pg-mode" class="select">
+        <option value="auto">Auto</option>
+        <option value="groq">Groq</option>
+        <option value="gemini">Gemini</option>
+        <option value="openrouter">OpenRouter</option>
+      </select>
+    </div>
+  </div>
+  <div>
+    <button type="submit" class="btn btn-primary" id="pg-run-btn">Run test</button>
+  </div>
+</form>
+
+<div id="pg-output" class="panel-box" style="display:none;flex-direction:column;gap:10px;"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  (async function () {
+    var docRes = await window.zyntricFetch('/admin/api/documents');
+    var sel = document.getElementById('pg-doc');
+    (docRes.documents || []).forEach(function (d) {
+      var opt = document.createElement('option');
+      opt.value = d.id;
+      opt.textContent = d.name + ' (' + d.page_count + 'p)';
+      sel.appendChild(opt);
+    });
+  })();
+
+  document.getElementById('playground-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var btn = document.getElementById('pg-run-btn');
+    btn.disabled = true;
+    btn.textContent = 'Testing...';
+    try {
+      var res = await window.zyntricFetch('/api/admin/playground', {
+        method: 'POST',
+        body: JSON.stringify({
+          query: document.getElementById('pg-query').value,
+          document_id: document.getElementById('pg-doc').value || null,
+          routing_mode: document.getElementById('pg-mode').value
+        })
+      });
+      var r = res.playground_result;
+      var out = document.getElementById('pg-output');
+      out.style.display = 'flex';
+      out.innerHTML =
+        '<div><strong>Restriction triggered:</strong> ' + (r.restriction_triggered ? 'Yes' : 'No') + '</div>' +
+        '<div><strong>Provider:</strong> ' + escapeHtml(r.selected_provider) + (r.model_used ? ' (' + escapeHtml(r.model_used) + ')' : '') + '</div>' +
+        '<div><strong>Matched phrase:</strong> ' + escapeHtml((r.matched_phrases || []).join(', ') || 'None') + '</div>' +
+        '<div><strong>Response:</strong><div style="margin-top:6px;padding:8px;border:1px solid var(--border);border-radius:4px;white-space:pre-wrap;">' + escapeHtml(r.final_response) + '</div></div>';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Run test';
+    }
+  });
+</script>
+{% endblock %}

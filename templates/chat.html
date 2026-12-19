@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Zyntric{% endblock %}
+{% block body %}
+<div class="chat-layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+      <span class="sidebar-title">Zyntric</span>
+      <button type="button" class="btn btn-sm mobile-only" id="close-sidebar-btn" aria-label="Close sidebar">Close</button>
+    </div>
+
+    <button type="button" class="btn btn-primary" id="new-chat-btn">New Chat</button>
+
+    <div class="conv-list" id="conv-list"></div>
+
+    <div class="sidebar-footer">
+      <button type="button" class="sidebar-link" id="open-settings-btn">Settings</button>
+      {% if current_user and current_user.role == 'admin' %}
+        <a href="/admin" class="sidebar-link">Admin Panel</a>
+      {% else %}
+        <a href="/login" class="sidebar-link">Admin Login</a>
+      {% endif %}
+    </div>
+  </aside>
+
+  <main class="main-area">
+    <header class="chat-header">
+      <div class="header-left">
+        <button type="button" class="btn btn-sm mobile-only" id="open-sidebar-btn" aria-label="Open sidebar">Menu</button>
+        <span class="header-brand">Zyntric</span>
+      </div>
+      <div class="header-right">
+        <select id="model-selector" class="select" style="width:auto;padding:5px 8px;font-size:13px;" aria-label="Model selection">
+          <option value="auto" selected>Auto</option>
+          <option value="groq">Groq</option>
+          <option value="gemini">Gemini</option>
+          <option value="openrouter">OpenRouter</option>
+        </select>
+        <button type="button" class="btn btn-sm" id="theme-toggle-btn">Theme</button>
+      </div>
+    </header>
+
+    <div class="chat-scroll" id="chat-scroll">
+      <div class="chat-container" id="chat-container">
+        <div class="welcome-panel" id="welcome-panel">
+          <h1>Welcome to Zyntric</h1>
+          <p>Ask a question or upload a document.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="composer-bar">
+      <div class="composer-inner" id="composer-box">
+        <div id="upload-status" style="display:none;font-size:12px;color:var(--text-muted);"></div>
+        <div class="attached-files" id="attached-pills"></div>
+        <div class="composer-row">
+          <input type="file" id="pdf-file-input" accept=".pdf" style="display:none;" />
+          <button type="button" class="btn" id="attach-pdf-btn">Attach PDF</button>
+          <textarea id="chat-input" class="composer-input" rows="1" placeholder="Type your question here..."></textarea>
+          <button type="button" class="btn btn-danger" id="cancel-btn" style="display:none;">Cancel</button>
+          <button type="button" class="btn btn-primary" id="send-btn">Send</button>
+        </div>
+        <div class="composer-options">
+          <label class="web-check">
+            <input type="checkbox" id="web-search-toggle" />
+            <span>Web search</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="settings-modal">
+  <div class="modal-box">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <strong style="font-size:16px;">Settings</strong>
+      <button type="button" class="btn btn-sm" id="close-settings-btn">Close</button>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
+      <div>
+        <div style="font-weight:500;">Theme</div>
+        <div style="font-size:12px;color:var(--text-muted);">Switch between light and dark mode.</div>
+      </div>
+      <button type="button" class="btn btn-sm" id="modal-theme-btn">Toggle Light / Dark</button>
+    </div>
+
+    <div>
+      <div style="font-weight:500;margin-bottom:6px;">Uploaded PDFs</div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
+        <input type="file" id="modal-pdf-input" accept=".pdf" class="input" />
+        <button type="button" class="btn btn-primary btn-sm" id="modal-upload-btn">Upload</button>
+      </div>
+      <div id="knowledge-doc-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,91 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Documents — Zyntric Admin Panel{% endblock %}
+{% block admin_content %}
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+  <h2 style="margin:0;font-size:17px;font-weight:600;">Documents</h2>
+  <button type="button" class="btn btn-sm" id="reindex-all-btn">Re-index documents</button>
+</div>
+
+<form id="admin-upload-form" class="panel-box" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+  <div style="flex:1;min-width:200px;">
+    <label for="adm-pdf" style="display:block;margin-bottom:4px;font-size:13px;">PDF File</label>
+    <input type="file" id="adm-pdf" accept=".pdf" class="input" required />
+  </div>
+  <div style="width:160px;">
+    <label for="adm-access" style="display:block;margin-bottom:4px;font-size:13px;">Access</label>
+    <select id="adm-access" class="select">
+      <option value="public">Public</option>
+      <option value="session">Session only</option>
+      <option value="admin_only">Admin only</option>
+    </select>
+  </div>
+  <button type="submit" class="btn btn-primary">Upload PDF</button>
+</form>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Document name</th>
+        <th>Upload date</th>
+        <th>Processing status</th>
+        <th>Delete</th>
+      </tr>
+    </thead>
+    <tbody id="docs-tbody"></tbody>
+  </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  async function loadDocs() {
+    var res = await window.zyntricFetch('/admin/api/documents');
+    var tbody = document.getElementById('docs-tbody');
+    var docs = res.documents || [];
+    if (docs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" style="color:var(--text-muted);">No documents uploaded yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = '';
+    docs.forEach(function (d) {
+      var tr = document.createElement('tr');
+      var dt = d.created_at ? new Date(d.created_at).toLocaleString() : '—';
+      tr.innerHTML =
+        '<td>' + escapeHtml(d.name) + ' <span style="color:var(--text-muted);font-size:12px;">(' + d.page_count + 'p, ' + escapeHtml(d.access_level) + ')</span></td>' +
+        '<td>' + escapeHtml(dt) + '</td>' +
+        '<td>' + escapeHtml(d.index_status) + '</td>' +
+        '<td><button type="button" class="btn btn-sm btn-danger del-doc">Delete</button></td>';
+      tr.querySelector('.del-doc').addEventListener('click', async function () {
+        await window.zyntricFetch('/admin/api/documents/' + d.id, { method: 'DELETE' });
+        loadDocs();
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  document.getElementById('admin-upload-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var fd = new FormData();
+    fd.append('file', document.getElementById('adm-pdf').files[0]);
+    fd.append('access_level', document.getElementById('adm-access').value);
+    await window.zyntricFetch('/api/documents/upload', { method: 'POST', body: fd });
+    document.getElementById('admin-upload-form').reset();
+    loadDocs();
+  });
+
+  document.getElementById('reindex-all-btn').addEventListener('click', async function () {
+    await window.zyntricFetch('/admin/api/documents/reindex', { method: 'POST' });
+    loadDocs();
+  });
+
+  loadDocs();
+</script>
+{% endblock %}
